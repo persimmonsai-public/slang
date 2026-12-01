@@ -1490,7 +1490,14 @@ Expression& StructuredAssignmentPatternExpression::forFixedArray(
     std::optional<const Expression*> cachedVal;
     auto arrayRange = type.getFixedRange();
 
-    for (int32_t i = arrayRange.lower(); i <= arrayRange.upper(); i++) {
+    // The element list is in left-to-right order (as for a positional pattern and as
+    // evalImpl and the consumers read it): for a descending range [hi:lo] the first
+    // element is index hi, not lo. Walking lower..upper mirrored index-keyed patterns
+    // on descending arrays ('{3: a, 0: b} for [3:0] put a at index 0).
+    const int32_t step = arrayRange.left >= arrayRange.right ? -1 : 1;
+    const int64_t count = int64_t(arrayRange.upper()) - arrayRange.lower() + 1;
+    for (int64_t k = 0; k < count; k++) {
+        const int32_t i = int32_t(arrayRange.left + k * step);
         // If we already have a setter for this index we don't have to do anything else.
         if (auto it = indexMap.find(i); it != indexMap.end()) {
             elements.push_back(it->second);
